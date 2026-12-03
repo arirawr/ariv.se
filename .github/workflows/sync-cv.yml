@@ -1,0 +1,35 @@
+name: Sync CV from Google Docs
+
+on:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download PDF export
+        run: |
+          curl -fsSL -o CV.new.pdf \
+            "https://docs.google.com/document/d/1oSUoUS7reJUAy1de9zslEO0A9dP44Qg0cs8THr2O3Uk/export?format=pdf"
+          # Guard against an HTML error/login page being saved as the CV
+          head -c 5 CV.new.pdf | grep -q '%PDF-' || { echo "Download is not a PDF"; exit 1; }
+          mv CV.new.pdf CV.pdf
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- CV.pdf; then
+            echo "CV unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CV.pdf
+          git commit -m "Sync CV from Google Docs"
+          git push
